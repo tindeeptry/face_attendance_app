@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Báo cáo chấm công</title>
+<style>
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  :root{ --green:#00e676; --dark:#0a1628; --card:#112240; --text:#e0e0e0; --muted:#78909c; }
+  body{ background:var(--dark); color:var(--text); font-family:'Segoe UI',sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+
+  .header{ background:linear-gradient(135deg,#0d2137,#1a3a5c); padding:14px 16px; border-bottom:1px solid rgba(0,230,118,0.2); }
+  .header-top{ display:flex; justify-content:space-between; align-items:center; }
+  .back-btn{ color:var(--green); font-size:14px; text-decoration:none; }
+  .header h2{ font-size:15px; color:var(--green); font-weight:700; }
+
+  /* Tab */
+  .tabs{ display:flex; background:var(--card); border-bottom:1px solid rgba(255,255,255,0.06); }
+  .tab{ flex:1; padding:12px 8px; text-align:center; font-size:13px; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; transition:all 0.2s; }
+  .tab.active{ color:var(--green); border-bottom-color:var(--green); }
+
+  .content{ flex:1; padding:14px 14px 80px; }
+
+  /* Summary cards */
+  .summary-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+  .sum-card{ background:var(--card); border-radius:12px; padding:14px; border:1px solid rgba(255,255,255,0.06); text-align:center; }
+  .sum-num{ font-size:28px; font-weight:700; color:var(--green); }
+  .sum-label{ font-size:11px; color:var(--muted); margin-top:2px; }
+
+  /* Filter */
+  .filter-row{ display:flex; gap:8px; margin-bottom:14px; overflow-x:auto; }
+  .filter-btn{ padding:7px 16px; border-radius:20px; border:1px solid rgba(255,255,255,0.1); background:var(--card); color:var(--muted); font-size:12px; cursor:pointer; white-space:nowrap; transition:all 0.2s; }
+  .filter-btn.active{ background:rgba(0,230,118,0.15); border-color:var(--green); color:var(--green); }
+
+  /* Record item */
+  .record{ background:var(--card); border-radius:12px; padding:14px; margin-bottom:10px; border:1px solid rgba(255,255,255,0.05); }
+  .record-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .record-name{ font-size:15px; font-weight:700; }
+  .record-conf{ font-size:12px; background:rgba(0,230,118,0.15); color:var(--green); padding:3px 10px; border-radius:20px; }
+  .record-detail{ font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  .record-detail span{ display:flex; align-items:center; gap:5px; }
+
+  .empty{ text-align:center; padding:40px 20px; color:var(--muted); }
+  .empty-icon{ font-size:48px; margin-bottom:10px; }
+
+  /* Export btn */
+  .export-btn{
+    position:fixed; bottom:70px; right:16px;
+    background:var(--green); color:#000;
+    border:none; border-radius:50px; padding:12px 20px;
+    font-size:13px; font-weight:700; cursor:pointer;
+    box-shadow:0 4px 20px rgba(0,230,118,0.4);
+  }
+
+  .bottom-nav{ background:#0d1f3c; border-top:1px solid rgba(255,255,255,0.08); display:grid; grid-template-columns:repeat(3,1fr); position:fixed; bottom:0; left:0; right:0; }
+  .nav-item{ padding:12px 8px; text-align:center; text-decoration:none; color:var(--muted); font-size:10px; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .nav-item.active{ color:var(--green); }
+  .nav-icon{ font-size:20px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <a class="back-btn" href="/">← Về trang chủ</a>
+    <h2>📊 BÁO CÁO</h2>
+    <div style="width:80px"></div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" id="tabToday" onclick="switchTab('today')">Hôm nay</div>
+  <div class="tab" id="tabMonth" onclick="switchTab('month')">Tháng này</div>
+</div>
+
+<div class="content">
+
+  <!-- Summary -->
+  <div class="summary-row">
+    <div class="sum-card">
+      <div class="sum-num" id="sumTotal">--</div>
+      <div class="sum-label">Lượt chấm</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-num" id="sumPeople">--</div>
+      <div class="sum-label">Nhân viên</div>
+    </div>
+  </div>
+
+  <!-- Danh sách -->
+  <div id="recordList">
+    <div class="empty">
+      <div class="empty-icon">⏳</div>
+      Đang tải...
+    </div>
+  </div>
+
+</div>
+
+<button class="export-btn" onclick="exportCSV()">⬇ Xuất CSV</button>
+
+<nav class="bottom-nav">
+  <a class="nav-item" href="/"><div class="nav-icon">🏠</div>Trang chủ</a>
+  <a class="nav-item" href="/checkin"><div class="nav-icon">📸</div>Chấm công</a>
+  <a class="nav-item active" href="/report"><div class="nav-icon">📊</div>Báo cáo</a>
+</nav>
+
+<script>
+let currentTab = 'today';
+let allRecords = [];
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabToday').className = tab==='today' ? 'tab active' : 'tab';
+  document.getElementById('tabMonth').className = tab==='month' ? 'tab active' : 'tab';
+  loadData();
+}
+
+async function loadData() {
+  const url = currentTab === 'today'
+    ? '/api/attendance/today'
+    : '/api/attendance/month';
+
+  try {
+    const data = await fetch(url).then(r=>r.json());
+    allRecords = currentTab === 'today'
+      ? (data.records || [])
+      : (data.summary || []).flatMap(s => s.records.map(r=>({...r, name:s.name})));
+
+    // Stats
+    document.getElementById('sumTotal').textContent = allRecords.length;
+    const people = new Set(allRecords.map(r=>r.name)).size;
+    document.getElementById('sumPeople').textContent = people;
+
+    renderList(allRecords.slice().reverse());
+  } catch(e) {
+    document.getElementById('recordList').innerHTML =
+      '<div class="empty"><div class="empty-icon">❌</div>Lỗi kết nối server</div>';
+  }
+}
+
+function renderList(records) {
+  const el = document.getElementById('recordList');
+  if (!records.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>Chưa có dữ liệu</div>';
+    return;
+  }
+  el.innerHTML = records.map(r => {
+    const conf    = r.confidence || 0;
+    const confPct = Math.max(0, 100 - Math.min(conf, 100)).toFixed(0);
+    const addr    = r.address || r.city || '';
+    return `
+    <div class="record">
+      <div class="record-header">
+        <div class="record-name">${r.name}</div>
+        <div class="record-conf">${confPct}%</div>
+      </div>
+      <div class="record-detail">
+        <span>📅 ${r.date || ''}  &nbsp; ⏰ ${r.time_in || ''}</span>
+        ${addr ? `<span>📍 ${addr}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function exportCSV() {
+  window.location.href = '/api/export';
+}
+
+loadData();
+</script>
+</body>
+</html>

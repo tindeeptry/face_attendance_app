@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Đăng ký khuôn mặt</title>
+<style>
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root{
+    --green:#00e676; --green2:#00c853; --dark:#0a1628;
+    --card:#112240; --text:#e0e0e0; --muted:#78909c;
+    --red:#ef5350; --yellow:#ffca28; --blue:#42a5f5;
+  }
+  body{ background:var(--dark); color:var(--text); font-family:'Segoe UI',sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+
+  .header{ background:linear-gradient(135deg,#0d2137,#1a3a5c); padding:14px 16px; border-bottom:1px solid rgba(0,230,118,0.2); }
+  .header-top{ display:flex; justify-content:space-between; align-items:center; }
+  .back-btn{ color:var(--green); font-size:14px; text-decoration:none; }
+  .header h2{ font-size:15px; color:var(--green); font-weight:700; }
+
+  /* Camera */
+  .camera-wrap{
+    position:relative; background:#000;
+    width:100%; aspect-ratio:3/4; overflow:hidden; max-height:55vh;
+  }
+  #videoEl{ width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  #canvasEl{ display:none; }
+
+  /* Overlay khung oval khuôn mặt */
+  .face-oval{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    pointer-events:none;
+  }
+  .oval-frame{
+    width:180px; height:230px;
+    border:3px solid var(--green);
+    border-radius:50%;
+    box-shadow:0 0 0 2000px rgba(0,0,0,0.5);
+    transition:border-color 0.3s;
+    position:relative;
+  }
+  .oval-frame.capturing{ border-color:var(--yellow); box-shadow:0 0 0 2000px rgba(0,0,0,0.5), 0 0 20px var(--yellow); }
+  .oval-frame.done{ border-color:var(--green2); box-shadow:0 0 0 2000px rgba(0,0,0,0.5), 0 0 20px var(--green2); }
+
+  /* Arrow hướng dẫn */
+  .direction-arrow{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:52px; pointer-events:none;
+    opacity:0; transition:opacity 0.3s;
+    text-shadow:0 0 20px rgba(255,202,40,0.8);
+  }
+  .direction-arrow.show{ opacity:1; }
+
+  /* Progress indicator */
+  .photo-counter{
+    position:absolute; top:10px; right:10px;
+    background:rgba(0,0,0,0.7); color:var(--green);
+    font-size:13px; font-weight:700;
+    padding:5px 10px; border-radius:20px;
+  }
+
+  /* Flash effect */
+  .flash{
+    position:absolute; inset:0;
+    background:white; opacity:0; pointer-events:none;
+    transition:opacity 0.05s;
+  }
+  .flash.on{ opacity:0.6; }
+
+  .content{ flex:1; padding:14px 14px 80px; }
+
+  /* Input tên */
+  .name-section{ margin-bottom:16px; }
+  .name-label{ font-size:13px; color:var(--muted); margin-bottom:6px; display:block; }
+  .name-input{
+    width:100%; padding:14px 16px;
+    background:var(--card); border:1px solid rgba(255,255,255,0.1);
+    border-radius:12px; color:var(--text); font-size:16px;
+    outline:none; transition:border-color 0.2s;
+  }
+  .name-input:focus{ border-color:var(--green); }
+
+  /* Steps */
+  .steps-wrap{ margin-bottom:16px; }
+  .steps-title{ font-size:13px; color:var(--muted); margin-bottom:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px; }
+
+  .steps-row{ display:flex; gap:6px; justify-content:space-between; }
+  .step-dot{
+    flex:1; height:6px; border-radius:3px;
+    background:rgba(255,255,255,0.1); transition:all 0.3s;
+    position:relative;
+  }
+  .step-dot.active{ background:var(--yellow); box-shadow:0 0 8px var(--yellow); }
+  .step-dot.done{ background:var(--green2); }
+
+  /* Current step instruction */
+  .step-card{
+    background:var(--card); border-radius:14px; padding:16px;
+    margin-bottom:14px; border:1px solid rgba(255,255,255,0.06);
+    text-align:center;
+  }
+  .step-icon{ font-size:40px; margin-bottom:8px; }
+  .step-title{ font-size:16px; font-weight:700; color:var(--green); margin-bottom:4px; }
+  .step-desc{ font-size:13px; color:var(--muted); }
+  .step-progress{
+    margin-top:10px;
+    background:rgba(255,255,255,0.08);
+    border-radius:10px; height:8px; overflow:hidden;
+  }
+  .step-progress-bar{
+    height:100%; background:var(--green2);
+    border-radius:10px; transition:width 0.3s;
+  }
+
+  /* Nút */
+  .btn-start{
+    width:100%; padding:16px;
+    background:linear-gradient(135deg,#003d1f,#00512a);
+    border:2px solid var(--green2); border-radius:14px;
+    color:var(--green); font-size:16px; font-weight:700;
+    cursor:pointer; margin-bottom:10px;
+    transition:transform 0.15s;
+  }
+  .btn-start:active{ transform:scale(0.97); }
+  .btn-start:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .btn-cancel{
+    width:100%; padding:13px;
+    background:transparent; border:1px solid rgba(239,83,80,0.4);
+    border-radius:14px; color:var(--red); font-size:14px; cursor:pointer;
+  }
+
+  /* Loading overlay */
+  .loading-overlay{
+    display:none; position:fixed; inset:0;
+    background:rgba(10,22,40,0.92);
+    flex-direction:column; align-items:center; justify-content:center;
+    z-index:200; gap:16px;
+  }
+  .loading-overlay.show{ display:flex; }
+  .spinner{ width:50px; height:50px; border:4px solid rgba(0,230,118,0.2); border-top-color:var(--green); border-radius:50%; animation:spin 0.8s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .loading-text{ font-size:15px; color:var(--text); }
+  .loading-sub{ font-size:13px; color:var(--muted); }
+
+  /* Result */
+  .result-overlay{
+    display:none; position:fixed; inset:0;
+    background:rgba(10,22,40,0.95);
+    flex-direction:column; align-items:center; justify-content:center;
+    z-index:200; gap:12px; padding:30px;
+  }
+  .result-overlay.show{ display:flex; }
+  .result-icon{ font-size:70px; }
+  .result-title{ font-size:22px; font-weight:700; text-align:center; }
+  .result-sub{ font-size:14px; color:var(--muted); text-align:center; }
+  .btn-done{
+    margin-top:10px; padding:15px 40px;
+    background:var(--green2); border:none; border-radius:30px;
+    color:#000; font-size:16px; font-weight:700; cursor:pointer;
+  }
+
+  .bottom-nav{ background:#0d1f3c; border-top:1px solid rgba(255,255,255,0.08); display:grid; grid-template-columns:repeat(3,1fr); position:fixed; bottom:0; left:0; right:0; }
+  .nav-item{ padding:12px 8px; text-align:center; text-decoration:none; color:var(--muted); font-size:10px; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .nav-item.active{ color:var(--green); }
+  .nav-icon{ font-size:20px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <a class="back-btn" href="/">← Trang chủ</a>
+    <h2>👤 ĐĂNG KÝ KHUÔN MẶT</h2>
+    <div style="width:60px"></div>
+  </div>
+</div>
+
+<!-- Camera -->
+<div class="camera-wrap">
+  <video id="videoEl" autoplay playsinline muted></video>
+  <canvas id="canvasEl"></canvas>
+  <div class="face-oval">
+    <div class="oval-frame" id="ovalFrame">
+      <!-- Mũi tên hướng dẫn -->
+      <div class="direction-arrow" id="arrowEl"></div>
+    </div>
+  </div>
+  <div class="photo-counter" id="photoCounter" style="display:none">0/10</div>
+  <div class="flash" id="flashEl"></div>
+</div>
+
+<div class="content">
+
+  <!-- Nhập tên -->
+  <div class="name-section">
+    <label class="name-label">Họ tên nhân viên</label>
+    <input class="name-input" id="nameInput" type="text"
+           placeholder="Ví dụ: Nguyen Van A"
+           autocomplete="off" autocorrect="off">
+  </div>
+
+  <!-- Steps progress -->
+  <div class="steps-wrap">
+    <div class="steps-title">Tiến trình thu thập ảnh</div>
+    <div class="steps-row" id="stepsRow"></div>
+  </div>
+
+  <!-- Hướng dẫn bước hiện tại -->
+  <div class="step-card" id="stepCard">
+    <div class="step-icon" id="stepIcon">📋</div>
+    <div class="step-title" id="stepTitle">Sẵn sàng đăng ký</div>
+    <div class="step-desc" id="stepDesc">Nhập tên và nhấn bắt đầu để thu thập ảnh khuôn mặt</div>
+    <div class="step-progress" style="display:none" id="stepProgressWrap">
+      <div class="step-progress-bar" id="stepProgressBar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Nút -->
+  <button class="btn-start" id="btnStart" onclick="startRegistration()">
+    📸  BẮT ĐẦU ĐĂNG KÝ
+  </button>
+  <button class="btn-cancel" id="btnCancel" style="display:none" onclick="cancelRegistration()">
+    Huỷ
+  </button>
+
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text">Đang train model...</div>
+  <div class="loading-sub" id="loadingSub">Vui lòng chờ trong giây lát</div>
+</div>
+
+<!-- Result -->
+<div class="result-overlay" id="resultOverlay">
+  <div class="result-icon" id="resultIcon">✅</div>
+  <div class="result-title" id="resultTitle">Đăng ký thành công!</div>
+  <div class="result-sub" id="resultSub"></div>
+  <button class="btn-done" onclick="gotoHome()">Về trang chủ</button>
+</div>
+
+<nav class="bottom-nav">
+  <a class="nav-item active" href="/"><div class="nav-icon">🏠</div>Trang chủ</a>
+  <a class="nav-item" href="/checkin"><div class="nav-icon">📸</div>Chấm công</a>
+  <a class="nav-item" href="/report"><div class="nav-icon">📊</div>Báo cáo</a>
+</nav>
+
+<script>
+// ── Định nghĩa các bước thu thập ──────────────────────────────────────────────
+const STEPS = [
+  { icon:'😐', title:'Nhìn thẳng',      desc:'Giữ mặt thẳng, nhìn vào camera',           arrow:'',   count:30 },
+  { icon:'⬅️', title:'Quay trái',       desc:'Xoay đầu nhẹ sang trái khoảng 30°',         arrow:'⬅',  count:20 },
+  { icon:'➡️', title:'Quay phải',       desc:'Xoay đầu nhẹ sang phải khoảng 30°',         arrow:'➡',  count:20 },
+  { icon:'⬆️', title:'Ngẩng lên',       desc:'Ngẩng đầu nhẹ lên khoảng 20°',              arrow:'⬆',  count:20 },
+  { icon:'⬇️', title:'Cúi xuống',       desc:'Cúi đầu nhẹ xuống khoảng 20°',              arrow:'⬇',  count:20 },
+  { icon:'🔆', title:'Lại gần hơn',     desc:'Đưa mặt lại gần camera hơn một chút',       arrow:'🔍', count:20 },
+];
+
+const TOTAL_PHOTOS = STEPS.reduce((s,st) => s+st.count, 0);
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let isRunning      = false;
+let currentStep    = 0;
+let currentCount   = 0;
+let collectedImages = [];
+let captureTimer   = null;
+
+// ── Khởi động camera ──────────────────────────────────────────────────────────
+const video  = document.getElementById('videoEl');
+const canvas = document.getElementById('canvasEl');
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480} },
+      audio:false
+    });
+    video.srcObject = stream;
+  } catch(e) {
+    console.error('Camera error:', e);
+  }
+}
+startCamera();
+
+// ── Tạo step dots ─────────────────────────────────────────────────────────────
+function renderStepDots() {
+  const row = document.getElementById('stepsRow');
+  row.innerHTML = STEPS.map((_,i) => `<div class="step-dot" id="dot${i}"></div>`).join('');
+}
+renderStepDots();
+
+// ── Cập nhật UI bước hiện tại ─────────────────────────────────────────────────
+function updateStepUI(stepIdx, photoCount) {
+  const step = STEPS[stepIdx];
+
+  // Dots
+  STEPS.forEach((_,i) => {
+    const dot = document.getElementById(`dot${i}`);
+    dot.className = 'step-dot' + (i < stepIdx ? ' done' : i === stepIdx ? ' active' : '');
+  });
+
+  // Card
+  document.getElementById('stepIcon').textContent  = step.icon;
+  document.getElementById('stepTitle').textContent = `${stepIdx+1}/${STEPS.length} — ${step.title}`;
+  document.getElementById('stepDesc').textContent  = step.desc;
+
+  // Progress bar
+  const pct = (photoCount / step.count) * 100;
+  document.getElementById('stepProgressWrap').style.display = 'block';
+  document.getElementById('stepProgressBar').style.width    = pct + '%';
+
+  // Photo counter
+  document.getElementById('photoCounter').style.display = 'block';
+  document.getElementById('photoCounter').textContent   = `${photoCount}/${step.count}`;
+
+  // Arrow
+  const arrow = document.getElementById('arrowEl');
+  arrow.textContent = step.arrow;
+  arrow.className   = 'direction-arrow' + (step.arrow ? ' show' : '');
+
+  // Frame color
+  const oval = document.getElementById('ovalFrame');
+  oval.className = 'oval-frame capturing';
+}
+
+// ── Chụp 1 ảnh ────────────────────────────────────────────────────────────────
+function captureOne() {
+  canvas.width  = video.videoWidth  || 640;
+  canvas.height = video.videoHeight || 480;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(canvas.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, 0, 0);
+
+  // Flash effect
+  const flash = document.getElementById('flashEl');
+  flash.classList.add('on');
+  setTimeout(() => flash.classList.remove('on'), 80);
+
+  return canvas.toDataURL('image/jpeg', 0.82).split(',')[1];
+}
+
+// ── Bắt đầu đăng ký ──────────────────────────────────────────────────────────
+async function startRegistration() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) {
+    document.getElementById('nameInput').style.borderColor = '#ef5350';
+    document.getElementById('nameInput').focus();
+    return;
+  }
+  if (!video.srcObject) {
+    alert('Camera chưa sẵn sàng!');
+    return;
+  }
+
+  isRunning       = true;
+  currentStep     = 0;
+  currentCount    = 0;
+  collectedImages = [];
+
+  document.getElementById('btnStart').style.display  = 'none';
+  document.getElementById('btnCancel').style.display = 'block';
+  document.getElementById('nameInput').disabled      = true;
+
+  runStep();
+}
+
+// ── Chạy từng bước ────────────────────────────────────────────────────────────
+function runStep() {
+  if (!isRunning) return;
+
+  const step = STEPS[currentStep];
+  currentCount = 0;
+  updateStepUI(currentStep, 0);
+
+  // Đếm ngược 2 giây trước khi bắt đầu chụp
+  let countdown = 2;
+  document.getElementById('stepDesc').textContent =
+    `${step.desc} — Bắt đầu sau ${countdown}s...`;
+
+  const cdTimer = setInterval(() => {
+    countdown--;
+    if (countdown > 0) {
+      document.getElementById('stepDesc').textContent =
+        `${step.desc} — Bắt đầu sau ${countdown}s...`;
+    } else {
+      clearInterval(cdTimer);
+      document.getElementById('stepDesc').textContent = step.desc;
+      captureStep();
+    }
+  }, 1000);
+}
+
+// ── Chụp ảnh liên tục trong 1 bước ───────────────────────────────────────────
+function captureStep() {
+  if (!isRunning) return;
+
+  const step = STEPS[currentStep];
+
+  captureTimer = setInterval(() => {
+    if (!isRunning) { clearInterval(captureTimer); return; }
+
+    const imgB64 = captureOne();
+    collectedImages.push({ image: imgB64, step: currentStep });
+    currentCount++;
+
+    updateStepUI(currentStep, currentCount);
+
+    if (currentCount >= step.count) {
+      clearInterval(captureTimer);
+      nextStep();
+    }
+  }, 400); // Chụp mỗi 400ms
+}
+
+// ── Sang bước tiếp theo ───────────────────────────────────────────────────────
+function nextStep() {
+  currentStep++;
+
+  if (currentStep >= STEPS.length) {
+    // Hoàn thành tất cả bước → gửi lên server
+    finishRegistration();
+  } else {
+    // Đổi sang bước mới
+    setTimeout(runStep, 500);
+  }
+}
+
+// ── Hoàn thành — gửi ảnh lên server ──────────────────────────────────────────
+async function finishRegistration() {
+  isRunning = false;
+
+  // Hoàn thành dots
+  STEPS.forEach((_,i) => document.getElementById(`dot${i}`).className = 'step-dot done');
+  document.getElementById('ovalFrame').className = 'oval-frame done';
+  document.getElementById('arrowEl').className   = 'direction-arrow';
+
+  // Hiện loading
+  const overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('show');
+
+  const name   = document.getElementById('nameInput').value.trim();
+  const images = collectedImages.map(c => c.image);
+
+  document.getElementById('loadingSub').textContent =
+    `Đang gửi ${images.length} ảnh lên server...`;
+
+  try {
+    const resp = await fetch('/api/register', {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ name, images })
+    });
+    const data = await resp.json();
+
+    overlay.classList.remove('show');
+
+    if (data.success) {
+      document.getElementById('resultIcon').textContent  = '✅';
+      document.getElementById('resultTitle').textContent = `${name} đã được đăng ký!`;
+      document.getElementById('resultSub').textContent   =
+        `Đã lưu ${data.saved} ảnh và train lại model thành công.\nHệ thống sẵn sàng nhận diện!`;
+    } else {
+      document.getElementById('resultIcon').textContent  = '❌';
+      document.getElementById('resultTitle').textContent = 'Đăng ký thất bại';
+      document.getElementById('resultSub').textContent   = data.message || 'Lỗi không xác định';
+    }
+    document.getElementById('resultOverlay').classList.add('show');
+
+  } catch(e) {
+    overlay.classList.remove('show');
+    document.getElementById('resultIcon').textContent  = '⚠️';
+    document.getElementById('resultTitle').textContent = 'Lỗi kết nối';
+    document.getElementById('resultSub').textContent   = 'Không gửi được ảnh lên server. Thử lại!';
+    document.getElementById('resultOverlay').classList.add('show');
+  }
+}
+
+function cancelRegistration() {
+  isRunning = false;
+  if (captureTimer) clearInterval(captureTimer);
+
+  document.getElementById('btnStart').style.display  = 'block';
+  document.getElementById('btnCancel').style.display = 'none';
+  document.getElementById('nameInput').disabled      = false;
+  document.getElementById('photoCounter').style.display = 'none';
+  document.getElementById('ovalFrame').className     = 'oval-frame';
+  document.getElementById('arrowEl').className       = 'direction-arrow';
+  document.getElementById('stepProgressWrap').style.display = 'none';
+
+  document.getElementById('stepIcon').textContent  = '📋';
+  document.getElementById('stepTitle').textContent = 'Sẵn sàng đăng ký';
+  document.getElementById('stepDesc').textContent  = 'Nhập tên và nhấn bắt đầu để thu thập ảnh';
+
+  STEPS.forEach((_,i) => document.getElementById(`dot${i}`).className = 'step-dot');
+  collectedImages = [];
+}
+
+function gotoHome() { window.location.href = '/'; }
+</script>
+</body>
+</html>

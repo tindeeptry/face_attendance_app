@@ -1,0 +1,40 @@
+name: face_attendance
+description: Hệ thống chấm công nhận diện khuôn mặt
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Camera
+  camera: ^0.10.5+9
+
+  # HTTP
+  http: ^1.2.0
+
+  # GPS
+  geolocator: ^11.0.0
+  geocoding: ^3.0.0
+
+  # Lưu trữ local
+  shared_preferences: ^2.2.3
+
+  # Xử lý ảnh
+  image: ^4.1.7
+
+  # UI
+  cupertino_icons: ^1.0.6
+  flutter_spinkit: ^5.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
